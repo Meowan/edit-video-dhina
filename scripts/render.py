@@ -168,7 +168,7 @@ for f in range(TOT):
     else:
         im = sh.render(f)
     im = grade(im)
-    im = overlay(im, TITLE, f, 6, shots[1]["f0"] - 2)
+    # opening title removed on request
     im = overlay(im, END, f, shots[-1]["f0"] + 4, shots[-1]["f1"] + 100)
     if f >= shots[-1]["f1"] - 12:   # fade out to black
         im = (im.astype(np.float32) * max(0, (shots[-1]["f1"] - f)/12)).astype(np.uint8)
