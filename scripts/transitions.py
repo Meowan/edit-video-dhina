@@ -14,10 +14,7 @@ for i in range(1,len(segs)):
     fc.append(f"{vin}[{i}:v]xfade=transition={t}:duration={T}:offset={off:.3f}[v{i}]")
     fc.append(f"{ain}[{i}:a]acrossfade=d={T}[a{i}]")
     vin=f"[v{i}]";ain=f"[a{i}]"
-title=(f"fade=in:0:12,drawtext=fontfile={F}:text='RATU CANTIK ORANG ASLI':fontsize=78:fontcolor=white:borderw=5:bordercolor=0x5a1a6e:x=(w-tw)/2:y=h*0.16:"
- "alpha='if(lt(t,0.4),0,if(lt(t,1),(t-0.4)/0.6,if(lt(t,4.4),1,if(lt(t,5),(5-t)/0.6,0))))',"
- f"drawtext=fontfile={F}:text='Karnival Pesona Wanita  |  DUN Dong':fontsize=46:fontcolor=0xffe066:borderw=4:bordercolor=black:x=(w-tw)/2:y=h*0.16+105:"
- "alpha='if(lt(t,0.8),0,if(lt(t,1.4),(t-0.8)/0.6,if(lt(t,4.4),1,if(lt(t,5),(5-t)/0.6,0))))'")
+title="fade=in:0:12"
 fc.append(f"{vin}{title}[vout]")
 fc.append(f"{ain}loudnorm=I=-16:TP=-1.5[aout]")
 cmd=["ffmpeg","-nostdin","-v","error","-y"]
