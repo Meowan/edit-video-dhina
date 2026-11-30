@@ -21,8 +21,39 @@ def best_window(tr, win, mode="A"):
     if hi <= lo: return 0.0, 0.0
     sc = [s[i:i+w].mean() - 0.3*np.isnan(h[i:i+w]).mean() for i in range(lo, hi)]
     i = int(np.argmax(sc)); return (lo+i)/5, float(sc[i])
+def face_frac(n, tr):
+    """per 0.25s sample: 1 if the catwalk subject's face is visible (not facing away)"""
+    fp = f"{S}/faces/{n}.json"
+    if not os.path.exists(fp): return None
+    fj = json.load(open(fp)); Wf, Hf = fj["W"], fj["H"]; out = []
+    for i, fs in enumerate(fj["faces"]):
+        t = i/fj["fps"]; k = int(round(t*5)); ok = 0
+        box = tr[k] if tr is not None and k < len(tr) and not np.isnan(tr[k,0]) else None
+        for x, y, w, h, rex, rey, lex, ley, nx, ny, *rest in fs:
+            if rest[-1] < 0.6: continue
+            if abs(lex-rex) < 1e-3: continue
+            r = (nx-rex)/(lex-rex)
+            if not (0.22 < r < 0.78): continue   # profile / turning away
+            cx, cy = (x+w/2)/Wf, (y+h/2)/Hf
+            if box is not None:
+                bcx, bcy, bh, top, bot = box; bw = bh*0.45
+                if abs(cx-bcx) < bw*0.6 and top-0.03 < cy < top + 0.3*bh and w/Wf > 0.02: ok = 1
+            elif 0.2 < cx < 0.8 and w > 26: ok = 1
+        out.append(ok)
+    return np.array(out, float)
+def pick_front(n, tr, win, target):
+    ff = face_frac(n, tr)
+    D = info[n]["dur"]
+    if ff is None or len(ff) < 4: return target, 0.0
+    w = max(2, int(round(win*4))); best = None
+    for i in range(1, len(ff)-w-1):
+        fr = ff[i:i+w].mean(); t = i/4
+        good = fr >= 0.75 and ff[i+w-1] == 1 and ff[i] == 1
+        key = (good, -abs(t-target) if good else fr)
+        if best is None or key > best[0]: best = (key, t, fr)
+    return best[1], best[2]
 names = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith(".MOV"))
-A = [n for n in names if n.startswith("IMG_2") and n not in ("IMG_2482","IMG_2483")]
+A = [n for n in names if n.startswith("IMG_2") and n not in ("IMG_2482","IMG_2483","IMG_2562")]
 Bc = [n for n in names if n.startswith("IMG_0")]
 info = {}
 for n in A + Bc:
@@ -34,7 +65,8 @@ nA = len(A); body = TOTAL - INTRO - OUTRO
 bq = []
 for n in Bc:
     st, sc = best_window(interp(info[n]["tr"]), 4*BEAT*0.5 + 0.3)
-    bq.append((sc, n, st))
+    st2, fr = pick_front(n, interp(info[n]["tr"]), 4*BEAT*0.5 + 0.3, st)
+    if fr >= 0.75: bq.append((sc, n, st2))
 bq.sort(reverse=True)
 spare = body - 2*nA
 print("A clips", nA, "spare beats", spare, file=sys.stderr)
@@ -65,19 +97,20 @@ shots.append(dict(kind="intro", src="IMG_2483", st=1.0, b0=0, b1=INTRO, speed=1.
 b = INTRO
 modes = ["full","mid","full","mid","full","mid"]
 # different moments of the walk = different angle/pose: approach, close front pose, turn/side, walking away
-PHASES = [0.52, 0.68, 0.80, 0.60, 0.88, 0.45]
+PHASES = [0.50, 0.62, 0.55, 0.68, 0.45, 0.58]
 k = 0
 for it in items:
     n = it["src"]; tr = interp(info[n]["tr"])
     if it["kind"] == "A":
         D = info[n]["dur"]; ph = PHASES[k % len(PHASES)]
         if it["beats"] == 4:
-            st = D*0.55
+            st, _ = pick_front(n, tr, 2*BEAT+0.4, D*0.55)
             shots.append(dict(kind="A", src=n, st=st, b0=b, b1=b+2, speed=1.0, mode="full"))
-            shots.append(dict(kind="A", src=n, st=D*0.78, b0=b+2, b1=b+4, speed=1.0, mode="mid", trans="bump"))
+            shots.append(dict(kind="A", src=n, st=pick_front(n, tr, 2*BEAT+0.4, D*0.65)[0], b0=b+2, b1=b+4, speed=1.0, mode="mid", trans="bump"))
         else:
-            st = D*ph
-            shots.append(dict(kind="A", src=n, st=st+0.2, b0=b, b1=b+2, speed=1.0, mode=modes[k % len(modes)]))
+            st, fr = pick_front(n, tr, 2*BEAT+0.4, D*ph)
+            if fr < 0.75: print("weak front:", n, round(fr,2), file=sys.stderr)
+            shots.append(dict(kind="A", src=n, st=st+0.1, b0=b, b1=b+2, speed=1.0, mode=modes[k % len(modes)]))
         k += 1
     else:
         shots.append(dict(kind="B", src=n, st=it["bst"]+0.15, b0=b, b1=b+4, speed=0.5, mode="full"))
