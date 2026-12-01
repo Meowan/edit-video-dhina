@@ -73,12 +73,18 @@ def punch(name,c,st,L=2.4):
     return outv(f"{SC}/{name}.mp4",(inp(c,st,L),[
       f"[0:v]fps=30,scale=w='trunc(1080*({Z})/2)*2':h='trunc(1920*({Z})/2)*2':eval=frame,crop=1080:1920,setsar=1,{LOOK}[b]",
       FLASH(L,0.06,0.25),"[b][fl]overlay=0:0:shortest=1[v]",AUD(0,L)]),L=L)
+def glitch(name,c,st,L=2.4,g=0.3):
+    return outv(f"{SC}/{name}.mp4",(inp(c,st,L),[
+      f"[0:v]fps=30,scale=1080:1920,setsar=1,{LOOK},split[x][y]",
+      f"[x]trim=0:{g},setpts=PTS-STARTPTS,crop=1020:1813:x='30+28*sin(n*2.7)':y='53+28*cos(n*3.3)',scale=1080:1920,rgbashift=rh=-26:bh=26:gv=8,noise=alls=18:allf=t,setsar=1[gl]",
+      f"[y]trim={g}:{L},setpts=PTS-STARTPTS[rest]",
+      "[gl][rest]concat=n=2:v=1:a=0[v]",AUD(0,L)]),L=L)
 # triptych from previous build (reuse rendered scene)
 groups=[]
 groups.append(concat("g_open",[single("o0","2360",0.5,3.0),single("o1","2362",3.0,3.0)]))
 groups.append(single("g_hero1","2363",0.0,3.2))
 groups.append(f"{S}/scenes/t00.mp4")  # 2365,2367,2370 three-panel (unchanged)
-groups.append(concat("g_freeze",[freeze("f0","2372",0.8),freeze("f1","2374",0.0),freeze("f2","2375",1.0),freeze("f3","2377",2.2)])); print("freeze",flush=True)
+groups.append(concat("g_glitch",[glitch("f0","2372",0.8),glitch("f1","2374",0.0),glitch("f2","2375",1.0),glitch("f3","2377",2.2)])); print("glitch",flush=True)
 groups.append(concat("g_duo",[duo("d0","2378","2380"),duo("d1","2382","2383")])); print("duo",flush=True)
 groups.append(concat("g_ramp",[ramp("r0","2384",1.3),ramp("r1","2386",0.3),ramp("r2","2387",0.6),ramp("r3","2388",1.6)])); print("ramp",flush=True)
 groups.append(concat("g_pol",[polaroid("p0","2390",1.5,-4,1),polaroid("p1","2391",1.0,4,-1),polaroid("p2","2393",3.0,-3,1)])); print("polaroid",flush=True)
